@@ -110,11 +110,20 @@ def find_optimizer_if_it_exists(optimizer_name: str) -> str:
     else:
         optimizer_full_name = optimizer_name
     
-    # Find optimizer if it exists.
-    optimizer_relative_paths = (
-        glob.glob(f"{os.path.join('Control_Toolkit_ASF', 'Optimizers', optimizer_full_name)}.py")
-        + glob.glob(f"{os.path.join('**', 'Control_Toolkit', 'Optimizers', optimizer_full_name)}.py", recursive=True)
-    )
+    # Find optimizer if it exists. cwd may be Driver/ (physical-cartpole GUI)
+    # or CartPoleSimulation/; search both ASF and toolkit trees.
+    optimizer_relative_paths = []
+    seen = set()
+    for pattern in (
+        os.path.join('Control_Toolkit_ASF', 'Optimizers', optimizer_full_name) + '.py',
+        os.path.join('**', 'Control_Toolkit_ASF', 'Optimizers', optimizer_full_name) + '.py',
+        os.path.join('**', 'Control_Toolkit', 'Optimizers', optimizer_full_name) + '.py',
+    ):
+        for path in glob.glob(pattern, recursive=True):
+            key = os.path.abspath(path)
+            if key not in seen:
+                seen.add(key)
+                optimizer_relative_paths.append(path)
     if len(optimizer_relative_paths) > 1:
         raise ValueError(f"Optimizer {optimizer_full_name} must be in a unique location. {len(optimizer_relative_paths)} found.")
     elif len(optimizer_relative_paths) == 1:
@@ -173,10 +182,18 @@ def get_available_optimizer_names() -> "list[str]":
     """
     Method returns the list of optimizers available in the Control Toolkit or Application Specific Files
     """
-    optimizer_files = (
-        glob.glob(f"Control_Toolkit_ASF/Optimizers/optimizer_*.py")
-        + glob.glob(f"**/Control_Toolkit/Optimizers/optimizer_*.py", recursive=True)
-    )
+    optimizer_files = []
+    seen = set()
+    for pattern in (
+        os.path.join('Control_Toolkit_ASF', 'Optimizers', 'optimizer_*.py'),
+        os.path.join('**', 'Control_Toolkit_ASF', 'Optimizers', 'optimizer_*.py'),
+        os.path.join('**', 'Control_Toolkit', 'Optimizers', 'optimizer_*.py'),
+    ):
+        for path in glob.glob(pattern, recursive=True):
+            key = os.path.abspath(path)
+            if key not in seen:
+                seen.add(key)
+                optimizer_files.append(path)
     optimizer_names = [os.path.basename(item)[len('optimizer_'):-len('.py')].replace('_', '-') for item in optimizer_files]
     optimizer_names.sort()
     return optimizer_names
@@ -253,11 +270,11 @@ def get_optimizer_name(optimizer_names=None, optimizer_name=None, optimizer_idx=
 
     # If optimizer name provided get optimizer index and vice versa
     if (optimizer_name is not None):
+        optimizer_name = optimizer_name.replace("_", "-")
         try:
             optimizer_idx = optimizer_names.index(optimizer_name)
         except ValueError:
-            print('{} is not in list. \n In list are: {}'.format(optimizer_name, optimizer_names))
-            return None
+            raise ValueError('{} is not in list. \n In list are: {}'.format(optimizer_name, optimizer_names))
     else:
         optimizer_name = optimizer_names[optimizer_idx]
 
