@@ -2,7 +2,26 @@ from SI_Toolkit.Functions.FunctionalDict import FunctionalDict
 from SI_Toolkit.Predictors.neural_network_evaluator import neural_network_evaluator
 from SI_Toolkit.computation_library import TensorType, NumpyLibrary
 
+import os
+import sys
 import numpy as np
+
+
+def _resolve_path_to_models(path_to_models: str) -> str:
+    """Accept Driver-relative or CartPoleSimulation-relative model paths."""
+    stripped = path_to_models.lstrip("./")
+    candidates = [path_to_models]
+    if stripped.startswith("CartPoleSimulation/"):
+        candidates.append(stripped[len("CartPoleSimulation/"):])
+    else:
+        candidates.append(os.path.join("CartPoleSimulation", stripped))
+    search_roots = [""] + list(sys.path)
+    for root in search_roots:
+        for candidate in candidates:
+            full = candidate if not root else os.path.join(root, candidate)
+            if os.path.isdir(full):
+                return full
+    return path_to_models
 
 from Control_Toolkit.Controllers import template_controller
 
@@ -20,7 +39,7 @@ class controller_neural_imitator(template_controller):
 
         self.net_evaluator = neural_network_evaluator(
             net_name=self.config_controller["net_name"],
-            path_to_models=self.config_controller["PATH_TO_MODELS"],
+            path_to_models=_resolve_path_to_models(self.config_controller["PATH_TO_MODELS"]),
             batch_size=1, # It makes sense only for testing (Brunton plot for Q) of not rnn networks to make bigger batch, this is not implemented
             input_precision=self.config_controller["input_precision"],
             nn_evaluator_mode=self.config_controller["nn_evaluator_mode"])
